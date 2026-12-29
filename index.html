@@ -1,1 +1,2024 @@
-别扫码了，我还没想好写啥。。。（＾∨＾）HELLO～
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>扎啤帮幸运抽奖程序</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: #0a0204;
+    color: #f3e5c8;
+    font-family: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif;
+    -webkit-font-smoothing: antialiased;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  #stage { position: fixed; inset: 0; }
+  canvas { display: block; width: 100%; height: 100%; }
+
+  .topbar {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 10;
+    display: flex; justify-content: space-between; align-items: center;
+    padding: max(20px, env(safe-area-inset-top)) 28px 0;
+    pointer-events: none;
+  }
+  .topbar button { pointer-events: auto; }
+
+  .lucky {
+    background: none; border: 0; padding: 6px 0; margin: 0;
+    cursor: pointer; outline: none;
+    font-family: inherit;
+    font-size: 12px; font-weight: 700;
+    letter-spacing: 0.34em; line-height: 1;
+    color: rgba(214, 178, 108, 0.52);
+    transition: color .18s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .lucky:hover { color: #f5d899; }
+
+  .title-center {
+    position: fixed; top: max(22px, env(safe-area-inset-top)); left: 50%;
+    transform: translateX(-50%);
+    font-family: "Kaiti SC", "STKaiti", "KaiTi", "Songti SC", "STSong", serif;
+    font-size: 15px;
+    letter-spacing: 0.34em;
+    text-indent: 0.34em;
+    color: rgba(238, 204, 140, 0.68);
+    pointer-events: none;
+    z-index: 9;
+    white-space: nowrap;
+  }
+  @media (max-width: 680px) {
+    .title-center { display: none; }
+  }
+
+  .top-actions { display: flex; gap: 8px; }
+  .chip {
+    background: rgba(26, 8, 13, 0.76);
+    border: 1px solid rgba(226, 186, 114, 0.28);
+    border-radius: 999px;
+    padding: 8px 15px;
+    font-family: inherit;
+    font-size: 12px; font-weight: 600;
+    letter-spacing: 0.1em;
+    color: rgba(236, 206, 150, 0.86);
+    cursor: pointer; outline: none; box-shadow: none;
+    transition: border-color .16s ease, color .16s ease, background .16s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .chip:hover {
+    border-color: rgba(244, 208, 138, 0.68);
+    color: #fff0cf;
+    background: rgba(44, 14, 22, 0.86);
+  }
+  .chip:active { background: rgba(58, 20, 30, 0.9); }
+
+  .bottom {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 10;
+    display: flex; justify-content: center; align-items: center; gap: 14px;
+    padding: 0 24px calc(26px + env(safe-area-inset-bottom));
+    pointer-events: none;
+  }
+  .bottom button { pointer-events: auto; }
+
+  .primary {
+    background: linear-gradient(180deg, #f3d28e 0%, #d3a048 55%, #b5802a 100%);
+    color: #210b04;
+    border: 1px solid #fae3b0;
+    border-radius: 999px;
+    padding: 14px 46px;
+    font-family: inherit;
+    font-size: 15px; font-weight: 900;
+    letter-spacing: 0.22em; text-indent: 0.22em;
+    cursor: pointer; outline: none;
+    box-shadow: none;
+    transition: filter .16s ease, opacity .16s ease, transform .12s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .primary:hover { filter: brightness(1.06); }
+  .primary:active { transform: scale(0.98); opacity: 0.88; }
+  .primary:disabled { opacity: 0.32; cursor: default; filter: saturate(0.5); transform: none; }
+
+  .ghost {
+    background: rgba(26, 8, 13, 0.78);
+    color: rgba(235, 202, 145, 0.88);
+    border: 1px solid rgba(226, 186, 114, 0.3);
+    border-radius: 999px;
+    padding: 14px 26px;
+    font-family: inherit;
+    font-size: 14px; font-weight: 700;
+    letter-spacing: 0.14em;
+    cursor: pointer; outline: none; box-shadow: none;
+    transition: border-color .16s ease, color .16s ease, background .16s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .ghost:hover {
+    border-color: rgba(245, 210, 140, 0.65);
+    color: #fff1d2;
+    background: rgba(42, 14, 21, 0.88);
+  }
+  .ghost:active { background: rgba(56, 20, 29, 0.92); }
+
+  .small {
+    padding: 9px 20px !important;
+    font-size: 12px !important;
+    letter-spacing: 0.1em !important;
+  }
+
+  .mask {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(4, 1, 2, 0.72);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    opacity: 0; visibility: hidden;
+    transition: opacity .2s ease, visibility .2s ease;
+  }
+  .mask.show { opacity: 1; visibility: visible; }
+
+  .modal {
+    width: 100%; max-width: 700px;
+    max-height: min(88vh, 760px);
+    background: #16070b;
+    border: 1px solid rgba(226, 186, 114, 0.26);
+    border-radius: 16px;
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    transform: translateY(8px);
+    transition: transform .22s ease;
+  }
+  .mask.show .modal { transform: translateY(0); }
+
+  .modal-head {
+    padding: 18px 24px 14px;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-title {
+    font-size: 15px; font-weight: 800;
+    letter-spacing: 0.16em; color: #f5d99c;
+  }
+  .modal-title span {
+    font-weight: 400; font-size: 12px;
+    letter-spacing: 0.08em; color: rgba(214, 180, 120, 0.55); margin-left: 8px;
+  }
+  .close-x {
+    border: 0; background: none; color: rgba(226, 192, 130, 0.55);
+    font-size: 24px; line-height: 1; cursor: pointer;
+    padding: 2px 7px; border-radius: 6px; outline: none;
+  }
+  .close-x:hover { color: #ffe9bd; background: rgba(255, 220, 150, 0.08); }
+
+  .tabs {
+    display: flex; gap: 24px;
+    padding: 0 24px;
+    border-bottom: 1px solid rgba(226, 186, 114, 0.16);
+  }
+  .tab {
+    background: none; border: 0;
+    padding: 10px 0 12px;
+    cursor: pointer; outline: none;
+    font-family: inherit; font-size: 13px; font-weight: 700;
+    letter-spacing: 0.16em; color: rgba(216, 182, 124, 0.48);
+    position: relative;
+    transition: color .15s ease;
+  }
+  .tab:hover { color: #e8c98b; }
+  .tab.active { color: #fae2af; }
+  .tab.active::after {
+    content: "";
+    position: absolute; left: 0; right: 0; bottom: -1px;
+    height: 2px; background: #e6be73; border-radius: 2px;
+  }
+
+  .modal-body {
+    padding: 22px 24px;
+    overflow-y: auto;
+    flex: 1;
+    font-size: 13px;
+    color: #eadbc1;
+    line-height: 1.7;
+  }
+  .pane { display: none; }
+  .pane.active { display: block; }
+
+  .modal-foot {
+    padding: 14px 24px;
+    border-top: 1px solid rgba(226, 186, 114, 0.14);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  }
+  .foot-right { display: flex; gap: 10px; align-items: center; }
+
+  .text-btn {
+    background: none; border: 0; padding: 8px 0;
+    font-family: inherit; font-size: 12px;
+    color: rgba(214, 178, 118, 0.55); cursor: pointer; letter-spacing: 0.06em;
+    outline: none;
+  }
+  .text-btn:hover { color: #ff8a7a; }
+
+  .set-block { margin-bottom: 24px; }
+  .set-block:last-child { margin-bottom: 0; }
+  .set-label {
+    font-size: 13px; font-weight: 700; color: #f5d99c;
+    margin-bottom: 10px; letter-spacing: 0.08em;
+  }
+  .speed-row { display: flex; align-items: center; gap: 14px; }
+  .speed-row input[type="range"] {
+    flex: 1; accent-color: #dfb264; cursor: pointer;
+  }
+  .speed-val {
+    min-width: 48px; text-align: right;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700; color: #f5d99c;
+  }
+  .note {
+    font-size: 12px; color: rgba(216, 188, 138, 0.58); line-height: 1.75; margin: 8px 0 0;
+  }
+  .note code {
+    color: #f0cf8a;
+    background: rgba(226, 186, 114, 0.1);
+    padding: 1px 5px; border-radius: 4px;
+  }
+
+  .names-top {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 10px; gap: 12px; flex-wrap: wrap;
+  }
+  .names-count { font-size: 12px; color: rgba(226, 196, 140, 0.7); }
+  .names-text {
+    width: 100%; height: 300px; min-height: 220px;
+    border: 1px solid rgba(226, 186, 114, 0.24);
+    border-radius: 10px;
+    padding: 12px 14px;
+    font-family: inherit; font-size: 14px; line-height: 1.8;
+    color: #f6e6c8; background: #1f0b11;
+    resize: vertical; outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .names-text:focus { border-color: rgba(240, 202, 130, 0.65); }
+  .names-status {
+    font-size: 12px; margin-top: 8px; min-height: 18px; color: rgba(226, 196, 140, 0.7);
+  }
+  .names-status.ok { color: #8fd3a0; }
+  .names-status.err { color: #ff8f80; }
+
+  .prob-hint {
+    font-size: 12px; color: rgba(216, 188, 138, 0.65); line-height: 1.75; margin: 0 0 12px;
+  }
+  .prob-table {
+    border: 1px solid rgba(226, 186, 114, 0.2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .prob-row {
+    display: grid;
+    grid-template-columns: 1fr 96px 32px;
+    gap: 10px; align-items: center;
+    padding: 8px 10px;
+    border-bottom: 1px solid rgba(226, 186, 114, 0.12);
+  }
+  .prob-row:last-child { border-bottom: 0; }
+  .prob-row.other {
+    grid-template-columns: 1fr 96px;
+    background: rgba(255, 225, 165, 0.04);
+    color: rgba(232, 200, 142, 0.8);
+  }
+  .prob-name, .prob-pct {
+    width: 100%;
+    border: 1px solid rgba(226, 186, 114, 0.24);
+    border-radius: 6px;
+    padding: 7px 8px;
+    font-family: inherit; font-size: 13px;
+    color: #f8e9cd; background: #220c13;
+    outline: none;
+    user-select: text; -webkit-user-select: text;
+  }
+  .prob-name:focus, .prob-pct:focus { border-color: rgba(242, 204, 132, 0.65); }
+  .del-row {
+    border: 0; background: none; color: rgba(230, 190, 130, 0.45);
+    font-size: 18px; cursor: pointer; border-radius: 4px;
+    padding: 0; line-height: 1; outline: none;
+  }
+  .del-row:hover { color: #ff8f80; }
+  .add-row {
+    margin-top: 9px; width: 100%;
+    border: 1px dashed rgba(226, 186, 114, 0.34);
+    background: rgba(255, 225, 165, 0.03); color: rgba(238, 208, 152, 0.85);
+    border-radius: 8px; padding: 9px;
+    font-family: inherit; font-size: 12px; cursor: pointer;
+    transition: border-color .15s ease, color .15s ease;
+  }
+  .add-row:hover { border-color: rgba(245, 210, 140, 0.7); color: #fff0cf; }
+  .add-row:disabled { opacity: .35; cursor: default; }
+  .prob-warn {
+    display: none;
+    margin-top: 10px;
+    font-size: 12px; color: #ff8f80; line-height: 1.5;
+  }
+  .prob-warn.show { display: block; }
+</style>
+</head>
+<body>
+
+<div id="stage"><canvas id="c"></canvas></div>
+
+<div class="title-center"四班 · 元旦抽奖</div>
+
+<header class="topbar">
+  <button id="luckyBtn" class="lucky" type="button" aria-label="Lucky">LUCKY</button>
+  <div class="top-actions">
+    <button id="scaleBtn" class="chip" type="button" title="缩小画面 / 还原">缩小</button>
+    <button id="fullBtn" class="chip" type="button" title="全屏 / 退出全屏">全屏</button>
+  </div>
+</header>
+
+<footer class="bottom">
+  <button id="drawBtn" class="primary" type="button">抽奖</button>
+  <button id="resetBtn" class="ghost" type="button">重置</button>
+</footer>
+
+<div class="mask" id="adminMask" aria-hidden="true">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal-head">
+      <div class="modal-title" id="modalTitle">设置 <span>管理面板</span></div>
+      <button class="close-x" id="adminClose" type="button" aria-label="关闭">×</button>
+    </div>
+
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="draw" type="button">抽奖</button>
+      <button class="tab" data-tab="names" type="button">名单</button>
+      <button class="tab" data-tab="prob" type="button">概率</button>
+    </div>
+
+    <div class="modal-body">
+      <section id="tab-draw" class="pane active">
+        <div class="set-block">
+          <div class="set-label">速度</div>
+          <div class="speed-row">
+            <input type="range" id="speedRange" min="0.5" max="3" step="0.1" value="1">
+            <div class="speed-val" id="speedVal">1.0×</div>
+          </div>
+          <p class="note">默认 1.0×。数值越大，抽奖动画时间越短；时间与速度成反比。</p>
+        </div>
+        <div class="set-block">
+          <div class="set-label">规则</div>
+          <p class="note" style="margin-top:0;">
+            抽奖使用浏览器安全随机源 <code>crypto.getRandomValues()</code>。
+            中奖球会停在正中央并放大，同时燃放烟花；点击“继续抽奖”后回到球群。
+            所有球都会保留，同一个人可以重复中奖。
+          </p>
+        </div>
+      </section>
+
+      <section id="tab-names" class="pane">
+        <div class="names-top">
+          <span class="names-count" id="namesCount">草稿人数：53</span>
+          <button id="applyNamesBtn" class="ghost small" type="button">同步名单</button>
+        </div>
+        <textarea id="namesText" class="names-text" spellcheck="false" autocomplete="off"></textarea>
+        <div class="names-status" id="namesStatus"></div>
+        <p class="note">
+          每行一个名字，也可以粘贴用逗号/顿号分隔的名单。
+          保存时会自动去除空行和重复姓名。
+          修改名单后点击“保存并应用”，球群会立即重建。
+        </p>
+      </section>
+
+      <section id="tab-prob" class="pane">
+        <p class="prob-hint">
+          未单独设置的人默认平分剩余概率（Other 行）。
+          点击“+ 添加一行”可以给指定的人设置概率。<br>
+          某人设为 0% 时，名字和球仍然保留，但不会被抽中。
+        </p>
+        <div class="prob-table" id="probTable"></div>
+        <button class="add-row" id="addProbRow" type="button">+ 添加一行</button>
+        <div class="prob-warn" id="probWarn"></div>
+      </section>
+    </div>
+
+    <div class="modal-foot">
+      <button id="restoreBtn" class="text-btn" type="button">恢复默认</button>
+      <div class="foot-right">
+        <button id="cancelBtn" class="ghost small" type="button">取消</button>
+        <button id="saveBtn" class="primary small" type="button">保存并应用</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* =========================================================
+     默认名单（53 人）
+     ========================================================= */
+  const DEFAULT_NAMES = [
+    "严浩", "朱雅婷", "唐博", "王叔远", "刘心语", "高宇翔", "潘一虎", "桑浩", "顾涵", "李若秋",
+    "孟家乐", "王文昊", "窦扬涵", "刘涵予", "许倩阳", "李昊", "秦勇超", "杜世博", "叶世博", "代骞",
+    "刘道广", "杨智昊", "高睿瑶", "马懿凡", "蒋梓涵", "张德树", "苗晧冉", "黄子轩", "李欣怡", "单毅洋",
+    "施睿锦", "李子涵", "潘超凡", "周意航", "夏一鸣", "万梓桐", "葛之浩", "宋梓翔", "朱鸣一", "吴欣妍",
+    "曹培雅", "李龙寅", "丰浩然", "王志豪", "王书宸", "王璟辰", "谢怡然", "王禹诺", "杨孝涵", "范雪琪",
+    "栾宇飞扬", "沈子文", "老班"
+  ];
+
+  const STORAGE_KEY = "zhapibang_lottery_v2";
+  const COOKIE_KEY = "zhapibang_lottery_saved";
+
+  /* 本地衬线字体，无外部请求 */
+  const FONT_SERIF = '"Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", "SimSun", Georgia, serif';
+
+  /* =========================================================
+     元素引用
+     ========================================================= */
+  const canvas = document.getElementById("c");
+  const ctx = canvas.getContext("2d", { alpha: false });
+
+  const drawBtn = document.getElementById("drawBtn");
+  const resetBtn = document.getElementById("resetBtn");
+  const luckyBtn = document.getElementById("luckyBtn");
+  const scaleBtn = document.getElementById("scaleBtn");
+  const fullBtn = document.getElementById("fullBtn");
+
+  const adminMask = document.getElementById("adminMask");
+  const adminClose = document.getElementById("adminClose");
+  const cancelBtn = document.getElementById("cancelBtn");
+  const saveBtn = document.getElementById("saveBtn");
+  const restoreBtn = document.getElementById("restoreBtn");
+
+  const speedRange = document.getElementById("speedRange");
+  const speedVal = document.getElementById("speedVal");
+
+  const namesText = document.getElementById("namesText");
+  const namesCount = document.getElementById("namesCount");
+  const namesStatus = document.getElementById("namesStatus");
+  const applyNamesBtn = document.getElementById("applyNamesBtn");
+
+  const probTable = document.getElementById("probTable");
+  const addProbRow = document.getElementById("addProbRow");
+  const probWarn = document.getElementById("probWarn");
+
+  const tabButtons = Array.from(document.querySelectorAll(".tab"));
+  const panes = {
+    draw: document.getElementById("tab-draw"),
+    names: document.getElementById("tab-names"),
+    prob: document.getElementById("tab-prob")
+  };
+
+  /* =========================================================
+     状态
+     ========================================================= */
+  let names = DEFAULT_NAMES.slice();
+  let settings = { speed: 1, overrides: {} };
+
+  let balls = [];
+  const renderOrder = [];
+
+  let fireworks = [];
+  const MAX_FIREWORKS = 300;
+
+  let motes = [];
+
+  let W = 0, H = 0, DPR = 1;
+  let CX = 0, CY = 0, SCALE = 0;
+
+  const CAM_Z = 3.2;
+  const BASE_TILT = 0.22;
+  const BIG_R = 0.38;
+
+  const BASE_SPIN_DUR = 2.6;
+  const BASE_ZOOM_DUR = 0.55;
+  const BASE_RETURN_DUR = 0.35;
+
+  const DARK_HUES = [353, 344, 358, 38, 42, 28, 18, 162, 192, 224, 268, 294, 332];
+
+  let BALL_R = 0.19;
+  const SPRITE_R_RATIO = 0.37;
+
+  let rotY = 0.5;
+  let TILT = BASE_TILT;
+  let time = 0;
+  let last = performance.now();
+
+  let phase = "idle"; // idle | spin | zoom | show | return
+  let phaseT = 0;
+  let spinStartY = 0, spinStartX = 0, spinDeltaY = 0, spinDeltaX = 0;
+  let zoomE = 0;
+  let returnE = 0;
+  let winnerName = null;
+  let winnerSprite = null;
+
+  let fireworkTimer = 0;
+  let fireworkCount = 0;
+
+  let viewScale = 1;
+
+  let luckyClicks = 0;
+  let luckyTimer = null;
+
+  let adminOpen = false;
+
+  let draftSpeed = 1;
+  let draftNames = [];
+  let draftOverrides = {};
+
+  let otherLabelEl = null;
+  let otherPctEl = null;
+
+  /* 缓存画布 */
+  let bgCanvas = null;
+  let haloSprite = null;
+  let fireworkSprites = null;
+  let moteSprites = null;
+
+  /* =========================================================
+     工具
+     ========================================================= */
+  function clamp(v, min, max) {
+    return Math.min(max, Math.max(min, v));
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
+  function easeOutCubic(t) {
+    return 1 - Math.pow(1 - t, 3);
+  }
+
+  function easeInOutCubic(t) {
+    return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+  }
+
+  function cleanNames(arr) {
+    const seen = new Set();
+    const out = [];
+    if (!Array.isArray(arr)) return out;
+
+    for (const raw of arr) {
+      if (typeof raw !== "string") continue;
+      const s = raw.trim();
+      if (!s) continue;
+      if (seen.has(s)) continue;
+      seen.add(s);
+      out.push(s);
+    }
+    return out;
+  }
+
+  function parseNamesText(text) {
+    return cleanNames(String(text).split(/[\n\r,，、;；]+/));
+  }
+
+  function hasOwn(obj, key) {
+    return Object.prototype.hasOwnProperty.call(obj, key);
+  }
+
+  /* =========================================================
+     本地持久化
+     ========================================================= */
+  function loadSettings() {
+    let raw = null;
+    try {
+      raw = localStorage.getItem(STORAGE_KEY);
+    } catch (e) {}
+
+    if (!raw) return;
+
+    try {
+      const obj = JSON.parse(raw);
+
+      if (obj && Array.isArray(obj.names)) {
+        const cleaned = cleanNames(obj.names);
+        if (cleaned.length > 0) names = cleaned;
+      }
+
+      if (obj && typeof obj.speed === "number" && isFinite(obj.speed)) {
+        settings.speed = clamp(obj.speed, 0.5, 3);
+      }
+
+      if (obj && obj.overrides && typeof obj.overrides === "object") {
+        const ov = {};
+        const nameSet = new Set(names);
+
+        Object.keys(obj.overrides).forEach(function (k) {
+          if (!nameSet.has(k)) return;
+          const v = Number(obj.overrides[k]);
+          if (isFinite(v) && v >= 0) ov[k] = v;
+        });
+
+        settings.overrides = ov;
+      }
+    } catch (e) {}
+  }
+
+  function saveSettings() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        names: names,
+        speed: settings.speed,
+        overrides: settings.overrides
+      }));
+      document.cookie = COOKIE_KEY + "=1; max-age=31536000; path=/";
+    } catch (e) {}
+  }
+
+  function clearStoredSettings() {
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      document.cookie = COOKIE_KEY + "=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/";
+    } catch (e) {}
+  }
+
+  /* =========================================================
+     概率计算
+     ========================================================= */
+  function getProbabilityInfo(namesList, overrides) {
+    const total = namesList.length;
+    const set = new Set(namesList);
+
+    const entries = Object.keys(overrides).filter(function (n) {
+      return set.has(n);
+    });
+
+    let customSum = 0;
+
+    entries.forEach(function (n) {
+      let v = Number(overrides[n]);
+      if (!isFinite(v) || v < 0) v = 0;
+      customSum += v;
+    });
+
+    const customCount = entries.length;
+    const otherCount = Math.max(0, total - customCount);
+
+    const otherPct = otherCount > 0
+      ? Math.max(0, (100 - customSum) / otherCount)
+      : 0;
+
+    const map = {};
+
+    namesList.forEach(function (n) {
+      if (hasOwn(overrides, n)) {
+        let v = Number(overrides[n]);
+        if (!isFinite(v) || v < 0) v = 0;
+        map[n] = v;
+      } else {
+        map[n] = otherPct;
+      }
+    });
+
+    return {
+      map: map,
+      customSum: customSum,
+      customCount: customCount,
+      otherCount: otherCount,
+      otherPct: otherPct
+    };
+  }
+
+  function validateProbability(namesList, overrides) {
+    const info = getProbabilityInfo(namesList, overrides);
+
+    if (info.customSum > 100.0001) {
+      return "自定义概率总和超过 100%，请调整后再保存。";
+    }
+
+    if (info.otherCount === 0 && Math.abs(info.customSum - 100) > 0.01) {
+      return "所有人均已单独设置时，概率总和必须等于 100%。";
+    }
+
+    let totalWeight = 0;
+    namesList.forEach(function (n) {
+      totalWeight += Number(info.map[n]) || 0;
+    });
+
+    if (totalWeight <= 0.0001) {
+      return "所有人的概率均为 0%，无法抽奖，请调整。";
+    }
+
+    return "";
+  }
+
+  /* =========================================================
+     完全随机（crypto）
+     ========================================================= */
+  function cryptoRandom() {
+    if (window.crypto && crypto.getRandomValues) {
+      const buf = new Uint32Array(2);
+      crypto.getRandomValues(buf);
+
+      const high = buf[0] >>> 5;
+      const low = buf[1] >>> 6;
+
+      return (high * 67108864 + low) / 9007199254740992;
+    }
+
+    return Math.random();
+  }
+
+  function cryptoRandomInt(max) {
+    if (max <= 0) return 0;
+
+    if (window.crypto && crypto.getRandomValues) {
+      const limit = Math.floor(0x100000000 / max) * max;
+      const buf = new Uint32Array(1);
+      let v;
+
+      do {
+        crypto.getRandomValues(buf);
+        v = buf[0];
+      } while (v >= limit);
+
+      return v % max;
+    }
+
+    return Math.floor(Math.random() * max);
+  }
+
+  function pickWinnerName() {
+    if (!names.length) return null;
+
+    const info = getProbabilityInfo(names, settings.overrides);
+
+    let total = 0;
+    const weights = names.map(function (n) {
+      let w = Number(info.map[n]) || 0;
+      if (w < 0) w = 0;
+      total += w;
+      return w;
+    });
+
+    if (total <= 0) {
+      return names[cryptoRandomInt(names.length)];
+    }
+
+    const r = cryptoRandom() * total;
+    let acc = 0;
+
+    for (let i = 0; i < names.length; i++) {
+      acc += weights[i];
+      if (r < acc) return names[i];
+    }
+
+    return names[names.length - 1];
+  }
+
+  /* =========================================================
+     预渲染资源
+     ========================================================= */
+  function makeFireworkSprite(hue) {
+    const S = 64;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+
+    const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, "hsla(" + hue + ", 100%, 94%, 1)");
+    gr.addColorStop(0.22, "hsla(" + hue + ", 96%, 74%, 0.9)");
+    gr.addColorStop(0.55, "hsla(" + hue + ", 92%, 58%, 0.35)");
+    gr.addColorStop(1, "hsla(" + hue + ", 90%, 50%, 0)");
+
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    return c;
+  }
+
+  function makeMoteSprite(rgb) {
+    const S = 32;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+
+    const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, "rgba(" + rgb + ", 0.95)");
+    gr.addColorStop(0.35, "rgba(" + rgb + ", 0.45)");
+    gr.addColorStop(1, "rgba(" + rgb + ", 0)");
+
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+    return c;
+  }
+
+  function makeHaloSprite() {
+    const S = 256;
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+
+    const gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2);
+    gr.addColorStop(0, "rgba(255, 214, 130, 0.20)");
+    gr.addColorStop(0.45, "rgba(214, 142, 52, 0.12)");
+    gr.addColorStop(1, "rgba(140, 24, 36, 0)");
+
+    g.fillStyle = gr;
+    g.fillRect(0, 0, S, S);
+
+    g.beginPath();
+    g.arc(S / 2, S / 2, S / 2 * 0.62, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(246, 208, 136, 0.16)";
+    g.lineWidth = 2.4;
+    g.stroke();
+
+    return c;
+  }
+
+  function makeBallSprite(name, hue, S) {
+    const c = document.createElement("canvas");
+    c.width = c.height = S;
+    const g = c.getContext("2d");
+
+    const cx = S / 2;
+    const cy = S / 2;
+    const R = S * SPRITE_R_RATIO;
+
+    // 底部柔和投影
+    g.save();
+    g.globalAlpha = 0.30;
+    g.fillStyle = "#000";
+    g.beginPath();
+    g.ellipse(
+      cx + R * 0.08,
+      cy + R * 0.68,
+      R * 0.86,
+      R * 0.28,
+      0,
+      0,
+      Math.PI * 2
+    );
+    g.fill();
+    g.restore();
+
+    // 球体渐变
+    const isGold = hue >= 15 && hue <= 48;
+    const hiL = isGold ? 40 : 34;
+    const midL = isGold ? 27 : 22;
+    const loL = isGold ? 14 : 11;
+
+    const gr = g.createRadialGradient(
+      cx - R * 0.34,
+      cy - R * 0.38,
+      R * 0.06,
+      cx,
+      cy,
+      R * 1.06
+    );
+    gr.addColorStop(0, "hsl(" + hue + ", 68%, " + hiL + "%)");
+    gr.addColorStop(0.52, "hsl(" + hue + ", 72%, " + midL + "%)");
+    gr.addColorStop(1, "hsl(" + hue + ", 78%, " + loL + "%)");
+
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.fillStyle = gr;
+    g.fill();
+
+    // 暖色高光
+    g.beginPath();
+    g.ellipse(
+      cx - R * 0.32,
+      cy - R * 0.36,
+      R * 0.27,
+      R * 0.17,
+      -0.55,
+      0,
+      Math.PI * 2
+    );
+    g.fillStyle = "rgba(255, 238, 204, 0.28)";
+    g.fill();
+
+    // 金色细边
+    g.beginPath();
+    g.arc(cx, cy, R, 0, Math.PI * 2);
+    g.strokeStyle = "rgba(242, 204, 130, 0.44)";
+    g.lineWidth = Math.max(1, R * 0.032);
+    g.stroke();
+
+    // 姓名
+    const len = Array.from(name).length;
+    let fs = len >= 4 ? R * 0.39 : len === 3 ? R * 0.50 : len === 2 ? R * 0.68 : R * 0.82;
+
+    g.font = "700 " + fs + "px " + FONT_SERIF;
+
+    const maxW = R * 1.40;
+    const tw = g.measureText(name).width;
+    if (tw > maxW) {
+      fs = fs * (maxW / tw);
+      g.font = "700 " + fs + "px " + FONT_SERIF;
+    }
+
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+
+    g.save();
+    g.shadowColor = "rgba(0, 0, 0, 0.72)";
+    g.shadowBlur = Math.max(2, R * 0.07);
+    g.shadowOffsetY = 1;
+    g.fillStyle = "rgba(255, 242, 214, 0.96)";
+    g.fillText(name, cx, cy + fs * 0.03);
+    g.restore();
+
+    return c;
+  }
+
+  function initStaticSprites() {
+    fireworkSprites = {};
+    [42, 38, 48, 45, 352, 12, 165, 210, 294].forEach(function (h) {
+      fireworkSprites[h] = makeFireworkSprite(h);
+    });
+
+    moteSprites = {
+      warm: makeMoteSprite("245, 206, 130"),
+      red: makeMoteSprite("220, 68, 78")
+    };
+
+    haloSprite = makeHaloSprite();
+  }
+
+  /* =========================================================
+     尺寸与背景缓存
+     ========================================================= */
+  function updateScaleValue() {
+    SCALE = Math.min(W, H) * 0.30 * viewScale;
+  }
+
+  function computeDPR() {
+    const raw = Math.min(window.devicePixelRatio || 1, 2);
+    const pixels = W * H * raw * raw;
+    const MAX_PIXELS = 2200000;
+    if (pixels > MAX_PIXELS) {
+      return raw * Math.sqrt(MAX_PIXELS / pixels);
+    }
+    return raw;
+  }
+
+  function buildBackgroundCache() {
+    bgCanvas = document.createElement("canvas");
+    bgCanvas.width = Math.max(1, Math.round(W * DPR));
+    bgCanvas.height = Math.max(1, Math.round(H * DPR));
+
+    const c = bgCanvas.getContext("2d");
+    c.setTransform(DPR, 0, 0, DPR, 0, 0);
+
+    c.fillStyle = "#090103";
+    c.fillRect(0, 0, W, H);
+
+    const g = c.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.78);
+    g.addColorStop(0, "#310914");
+    g.addColorStop(0.42, "#1b040a");
+    g.addColorStop(0.78, "#0d0205");
+    g.addColorStop(1, "#060102");
+
+    c.fillStyle = g;
+    c.fillRect(0, 0, W, H);
+
+    const glow = c.createRadialGradient(CX, CY, 0, CX, CY, Math.max(W, H) * 0.48);
+    glow.addColorStop(0, "rgba(218, 158, 68, 0.10)");
+    glow.addColorStop(0.55, "rgba(168, 32, 48, 0.06)");
+    glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+    c.fillStyle = glow;
+    c.fillRect(0, 0, W, H);
+  }
+
+  function buildMotes() {
+    motes = [];
+    const count = Math.min(46, Math.round((W * H) / 34000));
+    for (let i = 0; i < count; i++) {
+      motes.push({
+        x: Math.random() * W,
+        y: Math.random() * H,
+        r: 0.6 + Math.random() * 1.4,
+        vy: -(4 + Math.random() * 12),
+        vx: (Math.random() - 0.5) * 8,
+        phase: Math.random() * Math.PI * 2,
+        speed: 0.6 + Math.random() * 1.4,
+        warm: Math.random() < 0.72
+      });
+    }
+  }
+
+  function resize() {
+    W = window.innerWidth;
+    H = window.innerHeight;
+    DPR = computeDPR();
+
+    canvas.width = Math.round(W * DPR);
+    canvas.height = Math.round(H * DPR);
+    canvas.style.width = W + "px";
+    canvas.style.height = H + "px";
+
+    ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+
+    CX = W / 2;
+    CY = H / 2;
+
+    updateScaleValue();
+    buildBackgroundCache();
+    buildMotes();
+  }
+
+  /* =========================================================
+     球体构建
+     ========================================================= */
+  function updateBallRadius() {
+    const n = names.length;
+    if (n <= 60) {
+      BALL_R = 0.19;
+    } else {
+      BALL_R = Math.max(0.11, 0.19 * Math.sqrt(60 / n));
+    }
+  }
+
+  function rebuildBalls() {
+    updateBallRadius();
+
+    const n = names.length;
+
+    balls = names.map(function (name, i) {
+      const y = 1 - (i + 0.5) / n * 2;
+      const rr = Math.sqrt(Math.max(0, 1 - y * y));
+      const th = Math.PI * (1 + Math.sqrt(5)) * i;
+      const hue = DARK_HUES[i % DARK_HUES.length];
+
+      return {
+        name: name,
+        ux: Math.cos(th) * rr,
+        uy: y,
+        uz: Math.sin(th) * rr,
+        hue: hue,
+        sprite: makeBallSprite(name, hue, 256),
+        _sx: 0,
+        _sy: 0,
+        _sr: 0,
+        _alpha: 0,
+        _z: 0
+      };
+    });
+
+    renderOrder.length = 0;
+
+    phase = "idle";
+    phaseT = 0;
+    winnerName = null;
+    winnerSprite = null;
+    zoomE = 0;
+    returnE = 0;
+    rotY = 0.5;
+    TILT = BASE_TILT;
+    fireworks = [];
+
+    updateUI();
+  }
+
+  /* =========================================================
+     烟花系统（精灵版）
+     ========================================================= */
+  function spawnFirework(x, y, count, power, mainHue) {
+    const hues = [42, 38, 48, 45, 352, 12, 165, 210, 294];
+    const baseHue = hues.indexOf(mainHue) >= 0
+      ? mainHue
+      : hues[Math.floor(Math.random() * hues.length)];
+
+    for (let i = 0; i < count; i++) {
+      if (fireworks.length >= MAX_FIREWORKS) break;
+
+      const ang = Math.random() * Math.PI * 2;
+      const sp = (0.28 + Math.pow(Math.random(), 0.55) * 0.72) * power;
+
+      const hue = Math.random() < 0.78
+        ? baseHue
+        : hues[Math.floor(Math.random() * hues.length)];
+
+      fireworks.push({
+        x: x,
+        y: y,
+        vx: Math.cos(ang) * sp,
+        vy: Math.sin(ang) * sp,
+        life: 0,
+        maxLife: 0.85 + Math.random() * 0.85,
+        hue: hue,
+        size: 1.1 + Math.random() * 1.7,
+        alpha: 0.82 + Math.random() * 0.18
+      });
+    }
+  }
+
+  function launchCelebrationFireworks() {
+    fireworks = [];
+    fireworkCount = 0;
+    fireworkTimer = 0.35;
+
+    const baseR = Math.min(W, H);
+
+    spawnFirework(CX - baseR * 0.26, CY - baseR * 0.18, 60, 300, 42);
+    spawnFirework(CX + baseR * 0.28, CY - baseR * 0.12, 56, 290, 352);
+    spawnFirework(CX, CY + baseR * 0.26, 52, 270, 38);
+  }
+
+  function spawnRandomBackgroundFirework() {
+    if (fireworkCount >= 12) return;
+    fireworkCount++;
+
+    const baseR = Math.min(W, H);
+    const angle = Math.random() * Math.PI * 2;
+    const dist = baseR * (0.24 + Math.random() * 0.28);
+
+    let x = CX + Math.cos(angle) * dist;
+    let y = CY + Math.sin(angle) * dist * 0.82;
+
+    x = clamp(x, W * 0.1, W * 0.9);
+    y = clamp(y, H * 0.14, H * 0.86);
+
+    const hues = [42, 38, 48, 352, 168, 210, 294];
+    const hue = hues[Math.floor(Math.random() * hues.length)];
+
+    spawnFirework(x, y, 32 + Math.floor(Math.random() * 12), 200 + Math.random() * 80, hue);
+  }
+
+  function updateFireworks(dt) {
+    const drag = Math.exp(-1.75 * dt);
+
+    for (let i = fireworks.length - 1; i >= 0; i--) {
+      const p = fireworks[i];
+      p.life += dt;
+
+      if (p.life >= p.maxLife) {
+        fireworks[i] = fireworks[fireworks.length - 1];
+        fireworks.pop();
+        continue;
+      }
+
+      p.vx *= drag;
+      p.vy = p.vy * drag + 88 * dt;
+
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+    }
+  }
+
+  function drawFireworks() {
+    if (!fireworks.length) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (let i = 0; i < fireworks.length; i++) {
+      const p = fireworks[i];
+      const k = p.life / p.maxLife;
+      const alpha = Math.pow(1 - k, 1.55) * p.alpha;
+
+      const sp = fireworkSprites[p.hue];
+      if (!sp) continue;
+
+      const size = p.size * (4.2 + 1.6 * (1 - k));
+
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(sp, p.x - size / 2, p.y - size / 2, size, size);
+
+      const tx = p.x - p.vx * 0.026;
+      const ty = p.y - p.vy * 0.026;
+      const ts = size * 0.68;
+
+      ctx.globalAlpha = alpha * 0.55;
+      ctx.drawImage(sp, tx - ts / 2, ty - ts / 2, ts, ts);
+    }
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /* =========================================================
+     微尘
+     ========================================================= */
+  function updateMotes(dt) {
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+
+      if (m.y < -12) {
+        m.y = H + 12;
+        m.x = Math.random() * W;
+      }
+      if (m.x < -12) m.x = W + 12;
+      if (m.x > W + 12) m.x = -12;
+    }
+  }
+
+  function drawMotes() {
+    if (!motes.length) return;
+
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+
+    for (let i = 0; i < motes.length; i++) {
+      const m = motes[i];
+      const tw = 0.45 + 0.55 * Math.sin(time * m.speed + m.phase);
+      const a = 0.10 + 0.28 * tw * tw;
+
+      const sp = m.warm ? moteSprites.warm : moteSprites.red;
+      const size = m.r * 6.2;
+
+      ctx.globalAlpha = m.warm ? a : a * 0.75;
+      ctx.drawImage(sp, m.x - size / 2, m.y - size / 2, size, size);
+    }
+
+    ctx.restore();
+    ctx.globalAlpha = 1;
+  }
+
+  /* =========================================================
+     抽奖状态
+     ========================================================= */
+  function updateUI() {
+    if (!drawBtn) return;
+
+    if (phase === "idle") {
+      drawBtn.disabled = names.length === 0;
+      drawBtn.textContent = "抽奖";
+    } else if (phase === "show") {
+      drawBtn.disabled = false;
+      drawBtn.textContent = "继续抽奖";
+    } else {
+      drawBtn.disabled = true;
+      drawBtn.textContent = "抽奖中…";
+    }
+  }
+
+  function cancelDrawToIdle() {
+    phase = "idle";
+    phaseT = 0;
+    winnerName = null;
+    winnerSprite = null;
+    zoomE = 0;
+    returnE = 0;
+    updateUI();
+  }
+
+  function startDraw() {
+    if (phase !== "idle" || names.length === 0) return;
+
+    const picked = pickWinnerName();
+    if (!picked) return;
+
+    const wBall = balls.find(function (b) {
+      return b.name === picked;
+    });
+
+    if (!wBall) return;
+
+    winnerName = picked;
+    winnerSprite = makeBallSprite(picked, wBall.hue, 512);
+    fireworks = [];
+
+    const ux = wBall.ux;
+    const uy = wBall.uy;
+    const uz = wBall.uz;
+
+    const targetY = Math.atan2(ux, uz);
+    const r = Math.hypot(ux, uz);
+    const targetX = Math.atan2(uy, r);
+
+    spinStartY = rotY;
+    spinStartX = TILT;
+
+    let dY = targetY - spinStartY;
+    dY = ((dY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+    spinDeltaY = dY + Math.PI * 2 * 3;
+
+    let dX = targetX - spinStartX;
+    dX = ((dX + Math.PI) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2) - Math.PI;
+    spinDeltaX = dX;
+
+    phase = "spin";
+    phaseT = 0;
+    zoomE = 0;
+    returnE = 0;
+
+    updateUI();
+  }
+
+  function continueDraw() {
+    if (phase !== "show") return;
+
+    phase = "return";
+    phaseT = 0;
+    returnE = 0;
+
+    updateUI();
+  }
+
+  function handlePrimary() {
+    if (phase === "idle") {
+      startDraw();
+    } else if (phase === "show") {
+      continueDraw();
+    }
+  }
+
+  function resetAll() {
+    cancelDrawToIdle();
+    fireworks = [];
+    rotY = 0.5;
+    TILT = BASE_TILT;
+  }
+
+  /* =========================================================
+     全屏 / 缩小
+     ========================================================= */
+  function isFullscreen() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement);
+  }
+
+  function updateFullBtn() {
+    fullBtn.textContent = isFullscreen() ? "退出全屏" : "全屏";
+  }
+
+  function toggleFullscreen() {
+    const el = document.documentElement;
+
+    if (!isFullscreen()) {
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (req) {
+        try {
+          const p = req.call(el);
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (exit) {
+        try {
+          const p = exit.call(document);
+          if (p && p.catch) p.catch(function () {});
+        } catch (e) {}
+      }
+    }
+
+    setTimeout(updateFullBtn, 120);
+  }
+
+  function updateScaleBtn() {
+    scaleBtn.textContent = viewScale === 1 ? "缩小" : "还原";
+  }
+
+  function toggleScale() {
+    viewScale = viewScale === 1 ? 0.72 : 1;
+    updateScaleValue();
+    updateScaleBtn();
+  }
+
+  /* =========================================================
+     渲染
+     ========================================================= */
+  function render() {
+    // 背景（缓存）
+    if (bgCanvas) {
+      ctx.drawImage(bgCanvas, 0, 0, W, H);
+    } else {
+      ctx.fillStyle = "#090103";
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    drawMotes();
+    drawFireworks();
+
+    let zoomAmount = 0;
+    if (phase === "zoom") {
+      zoomAmount = zoomE;
+    } else if (phase === "show") {
+      zoomAmount = 1;
+    } else if (phase === "return") {
+      zoomAmount = 1 - returnE;
+    }
+
+    // 中心光晕（缓存精灵）
+    if (zoomAmount > 0.01 && haloSprite) {
+      const base = Math.min(W, H);
+      const r = base * (0.20 + 0.18 * zoomAmount);
+
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      ctx.globalAlpha = zoomAmount;
+      ctx.drawImage(haloSprite, CX - r, CY - r, r * 2, r * 2);
+      ctx.restore();
+      ctx.globalAlpha = 1;
+    }
+
+    const cosY = Math.cos(rotY);
+    const sinY = Math.sin(rotY);
+    const cosX = Math.cos(TILT);
+    const sinX = Math.sin(TILT);
+
+    renderOrder.length = 0;
+
+    for (let i = 0; i < balls.length; i++) {
+      const b = balls[i];
+
+      const x1 = b.ux * cosY - b.uz * sinY;
+      const z1 = b.ux * sinY + b.uz * cosY;
+      const y1 = b.uy * cosX - z1 * sinX;
+      const z2 = b.uy * sinX + z1 * cosX;
+
+      const isWinner = winnerName !== null && b.name === winnerName;
+
+      let br = BALL_R;
+      let alphaMul = 1;
+
+      if (isWinner) {
+        if (phase === "zoom") {
+          br = lerp(BALL_R, BIG_R, zoomE);
+        } else if (phase === "show") {
+          br = BIG_R * (1 + Math.sin(time * 2.2) * 0.012);
+        } else if (phase === "return") {
+          br = lerp(BALL_R, BIG_R, 1 - returnE);
+        } else {
+          br = BALL_R;
+        }
+        alphaMul = 1;
+      } else if (phase === "zoom" || phase === "show" || phase === "return") {
+        alphaMul = 1 - zoomAmount;
+      }
+
+      const k = CAM_Z / (CAM_Z - z2);
+
+      b._sx = CX + x1 * SCALE * k;
+      b._sy = CY - y1 * SCALE * k;
+      b._sr = br * SCALE * k;
+      b._z = (isWinner && zoomAmount > 0) ? 100 : z2;
+
+      const depthAlpha = 0.28 + 0.72 * (z2 + 1) / 2;
+      b._alpha = depthAlpha * alphaMul;
+
+      if (b._alpha > 0.01) {
+        renderOrder.push(b);
+      }
+    }
+
+    renderOrder.sort(function (a, b) {
+      return a._z - b._z;
+    });
+
+    for (let i = 0; i < renderOrder.length; i++) {
+      const b = renderOrder[i];
+      const sp = (winnerName !== null && b.name === winnerName && winnerSprite)
+        ? winnerSprite
+        : b.sprite;
+
+      const drawSize = b._sr / SPRITE_R_RATIO;
+
+      ctx.globalAlpha = b._alpha;
+      ctx.drawImage(
+        sp,
+        b._sx - drawSize / 2,
+        b._sy - drawSize / 2,
+        drawSize,
+        drawSize
+      );
+    }
+
+    ctx.globalAlpha = 1;
+  }
+
+  /* =========================================================
+     主循环
+     ========================================================= */
+  function loop(now) {
+    requestAnimationFrame(loop);
+
+    if (adminOpen) {
+      last = now;
+      return;
+    }
+
+    let dt = (now - last) / 1000;
+    if (!isFinite(dt) || dt <= 0) dt = 0.016;
+    dt = Math.min(dt, 0.05);
+
+    last = now;
+    time += dt;
+
+    const speed = settings.speed || 1;
+
+    updateMotes(dt);
+
+    if (phase === "idle") {
+      rotY += 0.22 * dt;
+      TILT += (BASE_TILT - TILT) * Math.min(1, dt * 2.2);
+    } else if (phase === "spin") {
+      phaseT += dt;
+
+      const dur = BASE_SPIN_DUR / speed;
+      const t = Math.min(1, phaseT / dur);
+      const e = easeInOutCubic(t);
+
+      rotY = spinStartY + spinDeltaY * e;
+      TILT = spinStartX + spinDeltaX * e;
+
+      if (t >= 1) {
+        rotY = spinStartY + spinDeltaY;
+        TILT = spinStartX + spinDeltaX;
+
+        phase = "zoom";
+        phaseT = 0;
+        zoomE = 0;
+
+        updateUI();
+      }
+    } else if (phase === "zoom") {
+      phaseT += dt;
+
+      const dur = BASE_ZOOM_DUR / speed;
+      const t = Math.min(1, phaseT / dur);
+
+      zoomE = easeOutCubic(t);
+
+      if (t >= 1) {
+        zoomE = 1;
+        phase = "show";
+        phaseT = 0;
+
+        launchCelebrationFireworks();
+        updateUI();
+      }
+    } else if (phase === "return") {
+      phaseT += dt;
+
+      const dur = BASE_RETURN_DUR / speed;
+      const t = Math.min(1, phaseT / dur);
+
+      returnE = easeOutCubic(t);
+
+      if (t >= 1) {
+        returnE = 1;
+        phase = "idle";
+        phaseT = 0;
+        winnerName = null;
+        winnerSprite = null;
+        zoomE = 0;
+
+        updateUI();
+      }
+    } else if (phase === "show") {
+      phaseT += dt;
+      fireworkTimer -= dt;
+
+      if (fireworkTimer <= 0) {
+        spawnRandomBackgroundFirework();
+        fireworkTimer = 0.52 + Math.random() * 0.3;
+      }
+    }
+
+    updateFireworks(dt);
+    render();
+  }
+
+  /* =========================================================
+     管理面板
+     ========================================================= */
+  function setTab(tab) {
+    tabButtons.forEach(function (btn) {
+      btn.classList.toggle("active", btn.dataset.tab === tab);
+    });
+
+    Object.keys(panes).forEach(function (k) {
+      panes[k].classList.toggle("active", k === tab);
+    });
+
+    if (tab === "prob") {
+      const parsed = parseNamesText(namesText.value);
+
+      if (parsed.length > 0) {
+        draftNames = parsed;
+
+        const set = new Set(draftNames);
+        Object.keys(draftOverrides).forEach(function (n) {
+          if (!set.has(n)) delete draftOverrides[n];
+        });
+
+        namesCount.textContent = "草稿人数：" + draftNames.length;
+      }
+
+      renderProbTable();
+    }
+  }
+
+  function syncDraftNames(showMessage) {
+    const parsed = parseNamesText(namesText.value);
+
+    if (parsed.length === 0) {
+      if (showMessage) {
+        namesStatus.textContent = "名单不能为空，请至少保留一个名字。";
+        namesStatus.className = "names-status err";
+      }
+      return false;
+    }
+
+    draftNames = parsed;
+
+    const set = new Set(draftNames);
+    Object.keys(draftOverrides).forEach(function (n) {
+      if (!set.has(n)) delete draftOverrides[n];
+    });
+
+    namesCount.textContent = "草稿人数：" + draftNames.length;
+
+    if (showMessage) {
+      namesStatus.textContent = "已同步到草稿，点击“保存并应用”后生效。";
+      namesStatus.className = "names-status ok";
+    }
+
+    renderProbTable();
+    return true;
+  }
+
+  function updateProbSummary() {
+    const totalNames = draftNames.length;
+
+    const entries = draftNames.filter(function (n) {
+      return hasOwn(draftOverrides, n);
+    });
+
+    let sum = 0;
+
+    entries.forEach(function (n) {
+      let v = Number(draftOverrides[n]);
+      if (!isFinite(v) || v < 0) v = 0;
+      sum += v;
+    });
+
+    const otherCount = totalNames - entries.length;
+    const otherPct = otherCount > 0 ? Math.max(0, (100 - sum) / otherCount) : 0;
+
+    if (otherLabelEl) {
+      otherLabelEl.textContent = otherCount > 0
+        ? "Other（剩余 " + otherCount + " 人平均）"
+        : "Other（无未指定人员）";
+    }
+
+    if (otherPctEl) {
+      otherPctEl.textContent = otherCount > 0
+        ? otherPct.toFixed(2) + "%"
+        : "—";
+    }
+
+    const info = getProbabilityInfo(draftNames, draftOverrides);
+
+    let totalWeight = 0;
+    draftNames.forEach(function (n) {
+      totalWeight += Number(info.map[n]) || 0;
+    });
+
+    let warn = "";
+
+    if (sum > 100.0001) {
+      warn = "自定义概率总和超过 100%，请调整后再保存。";
+    } else if (otherCount === 0 && Math.abs(sum - 100) > 0.01) {
+      warn = "所有人均已单独设置时，概率总和必须等于 100%。";
+    } else if (totalWeight <= 0.0001) {
+      warn = "所有人的概率均为 0%，无法抽奖，请调整。";
+    }
+
+    probWarn.textContent = warn;
+    probWarn.classList.toggle("show", !!warn);
+
+    addProbRow.disabled = otherCount <= 0 || totalNames === 0;
+  }
+
+  function renderProbTable() {
+    probTable.innerHTML = "";
+    otherLabelEl = null;
+    otherPctEl = null;
+
+    const nameSet = new Set(draftNames);
+
+    Object.keys(draftOverrides).forEach(function (n) {
+      if (!nameSet.has(n)) delete draftOverrides[n];
+    });
+
+    const entries = draftNames.filter(function (n) {
+      return hasOwn(draftOverrides, n);
+    });
+
+    entries.forEach(function (name) {
+      const row = document.createElement("div");
+      row.className = "prob-row";
+
+      const select = document.createElement("select");
+      select.className = "prob-name";
+
+      draftNames.forEach(function (n) {
+        const opt = document.createElement("option");
+        opt.value = n;
+        opt.textContent = n;
+
+        if (n === name) opt.selected = true;
+
+        if (n !== name && hasOwn(draftOverrides, n)) {
+          opt.disabled = true;
+        }
+
+        select.appendChild(opt);
+      });
+
+      select.addEventListener("change", function () {
+        const newName = select.value;
+        if (newName === name) return;
+
+        const val = draftOverrides[name];
+        delete draftOverrides[name];
+        draftOverrides[newName] = val;
+
+        renderProbTable();
+      });
+
+      const input = document.createElement("input");
+      input.className = "prob-pct";
+      input.type = "number";
+      input.min = "0";
+      input.max = "100";
+      input.step = "0.1";
+      input.value = String(draftOverrides[name]);
+
+      input.addEventListener("input", function () {
+        let v = parseFloat(input.value);
+        if (!isFinite(v) || v < 0) v = 0;
+        draftOverrides[name] = v;
+        updateProbSummary();
+      });
+
+      input.addEventListener("blur", function () {
+        let v = parseFloat(input.value);
+        if (!isFinite(v) || v < 0) v = 0;
+        draftOverrides[name] = v;
+        input.value = String(Number(v.toFixed(2)));
+        updateProbSummary();
+      });
+
+      const del = document.createElement("button");
+      del.type = "button";
+      del.className = "del-row";
+      del.textContent = "×";
+      del.title = "删除";
+
+      del.addEventListener("click", function () {
+        delete draftOverrides[name];
+        renderProbTable();
+      });
+
+      row.appendChild(select);
+      row.appendChild(input);
+      row.appendChild(del);
+      probTable.appendChild(row);
+    });
+
+    const otherRow = document.createElement("div");
+    otherRow.className = "prob-row other";
+
+    const label = document.createElement("span");
+    label.className = "other-label";
+
+    const pct = document.createElement("span");
+    pct.className = "other-pct";
+    pct.style.textAlign = "right";
+
+    otherRow.appendChild(label);
+    otherRow.appendChild(pct);
+    probTable.appendChild(otherRow);
+
+    otherLabelEl = label;
+    otherPctEl = pct;
+
+    updateProbSummary();
+  }
+
+  function openAdmin() {
+    if (phase !== "idle") {
+      cancelDrawToIdle();
+    }
+
+    draftSpeed = settings.speed;
+    draftNames = names.slice();
+    draftOverrides = {};
+
+    Object.keys(settings.overrides).forEach(function (k) {
+      draftOverrides[k] = settings.overrides[k];
+    });
+
+    const set = new Set(draftNames);
+    Object.keys(draftOverrides).forEach(function (n) {
+      if (!set.has(n)) delete draftOverrides[n];
+    });
+
+    speedRange.value = String(draftSpeed);
+    speedVal.textContent = draftSpeed.toFixed(1) + "×";
+
+    namesText.value = draftNames.join("\n");
+    namesCount.textContent = "草稿人数：" + draftNames.length;
+
+    namesStatus.textContent = "";
+    namesStatus.className = "names-status";
+
+    renderProbTable();
+    setTab("draw");
+
+    adminMask.classList.add("show");
+    adminMask.setAttribute("aria-hidden", "false");
+    adminOpen = true;
+  }
+
+  function closeAdmin() {
+    adminMask.classList.remove("show");
+    adminMask.setAttribute("aria-hidden", "true");
+    adminOpen = false;
+    last = performance.now();
+  }
+
+  function saveAdmin() {
+    const parsed = parseNamesText(namesText.value);
+
+    if (parsed.length === 0) {
+      setTab("names");
+      namesStatus.textContent = "名单不能为空，请至少保留一个名字。";
+      namesStatus.className = "names-status err";
+      namesText.focus();
+      return;
+    }
+
+    draftNames = parsed;
+
+    const set = new Set(draftNames);
+    Object.keys(draftOverrides).forEach(function (n) {
+      if (!set.has(n)) delete draftOverrides[n];
+    });
+
+    const err = validateProbability(draftNames, draftOverrides);
+
+    if (err) {
+      setTab("prob");
+      renderProbTable();
+      probWarn.textContent = err;
+      probWarn.classList.add("show");
+      return;
+    }
+
+    names = draftNames.slice();
+    settings.speed = clamp(draftSpeed, 0.5, 3);
+    settings.overrides = {};
+
+    Object.keys(draftOverrides).forEach(function (n) {
+      if (!set.has(n)) return;
+
+      let v = Number(draftOverrides[n]);
+      if (!isFinite(v) || v < 0) v = 0;
+
+      settings.overrides[n] = v;
+    });
+
+    saveSettings();
+    rebuildBalls();
+    closeAdmin();
+  }
+
+  /* =========================================================
+     事件绑定
+     ========================================================= */
+  drawBtn.addEventListener("click", handlePrimary);
+  resetBtn.addEventListener("click", resetAll);
+
+  luckyBtn.addEventListener("click", function () {
+    luckyClicks++;
+
+    if (luckyTimer) {
+      clearTimeout(luckyTimer);
+      luckyTimer = null;
+    }
+
+    if (luckyClicks >= 3) {
+      luckyClicks = 0;
+      openAdmin();
+      return;
+    }
+
+    luckyTimer = setTimeout(function () {
+      luckyClicks = 0;
+      luckyTimer = null;
+    }, 1100);
+  });
+
+  scaleBtn.addEventListener("click", toggleScale);
+  fullBtn.addEventListener("click", toggleFullscreen);
+
+  document.addEventListener("fullscreenchange", function () {
+    updateFullBtn();
+    setTimeout(resize, 60);
+  });
+
+  document.addEventListener("webkitfullscreenchange", function () {
+    updateFullBtn();
+    setTimeout(resize, 60);
+  });
+
+  tabButtons.forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      setTab(btn.dataset.tab);
+    });
+  });
+
+  speedRange.addEventListener("input", function () {
+    draftSpeed = Number(speedRange.value);
+    speedVal.textContent = draftSpeed.toFixed(1) + "×";
+  });
+
+  namesText.addEventListener("input", function () {
+    namesStatus.textContent = "";
+    namesStatus.className = "names-status";
+  });
+
+  applyNamesBtn.addEventListener("click", function () {
+    syncDraftNames(true);
+  });
+
+  addProbRow.addEventListener("click", function () {
+    const available = draftNames.find(function (n) {
+      return !hasOwn(draftOverrides, n);
+    });
+
+    if (!available) return;
+
+    draftOverrides[available] = 1;
+    renderProbTable();
+  });
+
+  adminClose.addEventListener("click", closeAdmin);
+  cancelBtn.addEventListener("click", closeAdmin);
+  saveBtn.addEventListener("click", saveAdmin);
+
+  restoreBtn.addEventListener("click", function () {
+    if (!confirm("恢复默认名单与设置？")) return;
+
+    clearStoredSettings();
+
+    names = DEFAULT_NAMES.slice();
+    settings = { speed: 1, overrides: {} };
+
+    rebuildBalls();
+    closeAdmin();
+    updateUI();
+  });
+
+  adminMask.addEventListener("click", function (e) {
+    if (e.target === adminMask) closeAdmin();
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "Escape" && adminOpen) {
+      e.preventDefault();
+      closeAdmin();
+      return;
+    }
+
+    if (adminOpen) return;
+
+    if (e.code === "Space" || e.key === " ") {
+      const el = document.activeElement;
+      const tag = el ? el.tagName : "";
+
+      if (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        tag === "BUTTON" ||
+        (el && el.isContentEditable)
+      ) {
+        return;
+      }
+
+      e.preventDefault();
+      handlePrimary();
+    }
+  });
+
+  window.addEventListener("resize", resize);
+
+  /* =========================================================
+     启动
+     ========================================================= */
+  loadSettings();
+  initStaticSprites();
+  resize();
+  updateScaleBtn();
+  updateFullBtn();
+  rebuildBalls();
+  updateUI();
+
+  requestAnimationFrame(loop);
+})();
+</script>
+
+</body>
+</html>
